@@ -1248,7 +1248,7 @@ function draw(dt=0){
  for(let e of enemies){
   // Skip rendering enemies well outside the camera; simulation and collisions remain unchanged.
   if(e.x<cameraX-e.r-50||e.x>cameraX+VIEW_W+e.r+50||e.y<cameraY-e.r-50||e.y>cameraY+VIEW_H+e.r+50)continue;
-  const bob=e.adminDummy?0:Math.sin(runTime*8+(e.anim||0))*1.8+Math.sin(runTime*3+(e.anim||0))*.7;
+
   // Living silhouettes: soft breathing, footfall shadow and a faint soul-glow for elite enemies.
   if(!e.adminDummy){
    const gait=Math.sin(runTime*(e.type==='fast'?15:e.type==='charger'?12:8)+(e.anim||0));

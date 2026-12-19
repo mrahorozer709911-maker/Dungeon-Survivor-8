@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#101522">
+<title>Кристальная империя — Тактическая кампания</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--gold:#e7c77d;--ice:#7edcff;--bg:#0b101a;--panel:rgba(17,25,40,.92);--line:rgba(180,204,238,.18);--muted:#91a2bc}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);color:#edf3ff;font-family:Manrope,system-ui}
+#scene{position:fixed;inset:0}canvas{display:block}
+.vignette{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 42%,transparent 35%,rgba(4,8,15,.34) 100%)}
+header{position:fixed;top:0;left:0;right:0;height:76px;padding:13px 20px;display:flex;align-items:center;justify-content:space-between;background:linear-gradient(180deg,rgba(7,11,19,.9),transparent);pointer-events:none}
+.brand{font:800 19px Cinzel,serif;letter-spacing:2px;color:#f1d89b;text-shadow:0 2px 14px #000}.brand small{display:block;font:600 9px Manrope;letter-spacing:3px;color:#91a9c5;margin-top:3px}
+.resources{display:flex;gap:8px}.res{background:rgba(13,21,34,.84);border:1px solid var(--line);border-radius:12px;padding:8px 12px;min-width:76px;text-align:center;backdrop-filter:blur(12px);font-size:12px}.res b{color:var(--gold);font-size:15px;margin-left:5px}
+.panel{position:fixed;background:var(--panel);border:1px solid var(--line);box-shadow:0 18px 55px #0007;backdrop-filter:blur(18px);border-radius:17px}
+#left{left:16px;top:92px;width:220px;padding:15px}.eyebrow{font-size:9px;letter-spacing:2.5px;color:#8da4c4;font-weight:800}.panel h2{font:700 15px Cinzel;color:#f2d89d;margin:7px 0 12px}
+.objective{font-size:12px;color:#c0cce0;line-height:1.55}.progress{height:5px;background:#28354b;border-radius:9px;margin:10px 0 6px;overflow:hidden}.progress i{display:block;height:100%;background:linear-gradient(90deg,#4ba9e8,#a4e8ff);width:0;transition:width .3s}
+#unitCard{left:16px;bottom:18px;width:220px;padding:14px;min-height:110px}.unitTitle{display:flex;justify-content:space-between;align-items:center;font-weight:800}.unitType{color:var(--muted);font-size:11px;margin:4px 0 10px}.hp{height:6px;border-radius:8px;background:#30394a;overflow:hidden}.hp i{display:block;height:100%;background:linear-gradient(90deg,#5acb9a,#a4edbb)}
+#right{right:16px;top:92px;width:190px;padding:14px}.turn{font:700 15px Cinzel;color:var(--gold);margin:7px 0}.hint{font-size:11px;color:#aab8ce;line-height:1.55}
+.actions{position:fixed;right:16px;bottom:18px;display:flex;flex-direction:column;gap:8px;width:190px}
+button{border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:12px 14px;color:#f4f7ff;font:800 11px Manrope;letter-spacing:.7px;background:linear-gradient(135deg,#263d5e,#1b2b45);box-shadow:0 8px 22px #0005;cursor:pointer;transition:.16s}
+button:hover{transform:translateY(-2px);filter:brightness(1.2)}button:active{transform:translateY(0)}button.primary{color:#17202e;background:linear-gradient(135deg,#f0d99c,#c69c58);border-color:#f7e5b7}button:disabled{opacity:.35;cursor:not-allowed;transform:none}
+#toast{position:fixed;left:50%;top:88px;transform:translateX(-50%) translateY(-10px);opacity:0;background:rgba(10,18,30,.94);border:1px solid #6b8eb7;border-radius:30px;padding:10px 18px;font-size:12px;pointer-events:none;transition:.25s;white-space:nowrap}#toast.show{opacity:1;transform:translateX(-50%)}
+#log{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);width:min(360px,calc(100vw - 470px));min-width:200px;text-align:center;color:#a9bad2;font-size:10px;line-height:1.5;text-shadow:0 2px 8px #000}
+#start{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,#243c57dd,#080d16f5);z-index:5}
+.startbox{width:min(520px,calc(100% - 34px));padding:34px;text-align:center;border:1px solid #c9b17866;border-radius:22px;background:linear-gradient(145deg,#17263bfa,#0c1422fa);box-shadow:0 30px 100px #000b}
+.startbox h1{font:800 clamp(27px,6vw,43px) Cinzel;color:#f0d69b;letter-spacing:2px;margin:0 0 8px}.startbox p{color:#b7c5d9;font-size:13px;line-height:1.7;margin:12px 0 22px}.startbox button{width:100%;padding:15px;font-size:12px}
+#end{display:none;position:fixed;inset:0;z-index:6;background:#050a12d9;align-items:center;justify-content:center}.endbox{padding:32px;text-align:center;background:#142137;border:1px solid #bba46d;border-radius:18px;width:min(380px,90%)}.endbox h2{font:800 28px Cinzel;color:var(--gold)}
+@media(max-width:650px){header{height:65px;padding:9px 10px}.brand{font-size:14px;letter-spacing:1px}.brand small{font-size:7px}.resources{gap:4px}.res{min-width:0;padding:6px 7px;font-size:9px}.res b{font-size:12px;margin-left:2px}#left{top:76px;left:8px;width:145px;padding:10px}.panel h2{font-size:12px;margin:5px 0 7px}.objective{font-size:10px}.progress{margin:7px 0 4px}#right{top:76px;right:8px;width:130px;padding:10px}.turn{font-size:12px}.hint{font-size:9px}#unitCard{left:8px;bottom:8px;width:145px;padding:10px;min-height:88px}.actions{right:8px;bottom:8px;width:130px;gap:6px}button{padding:10px 7px;font-size:9px}#log{bottom:105px;width:calc(100vw - 24px);font-size:9px}#toast{top:70px;font-size:10px}}
+</style>
+</head>
+<body>
+<div id="scene"></div><div class="vignette"></div>
+<header><div class="brand">КРИСТАЛЬНАЯ ИМПЕРИЯ<small>ТАКТИЧЕСКАЯ КАМПАНИЯ · ГЛАВА I</small></div><div class="resources"><div class="res">ЗОЛОТО <b id="gold">120</b></div><div class="res">МАНА <b id="mana">35</b></div><div class="res">КРИСТАЛЛЫ <b id="crystals">0</b></div></div></header>
+<div id="left" class="panel"><div class="eyebrow">ЗАДАНИЕ · ГЛАВА I</div><h2>Сердце руин</h2><div class="objective" id="objective">Захватите три древних кристалла и одолейте стража разлома.</div><div class="progress"><i id="progress"></i></div><div class="eyebrow" id="progressText">0 / 3 КРИСТАЛЛА</div></div>
+<div id="right" class="panel"><div class="eyebrow">СЕЙЧАС</div><div class="turn" id="turn">Ваш ход</div><div class="hint" id="phaseHint">Выберите отряд, затем клетку для перемещения или врага для атаки.</div><div class="eyebrow" style="margin-top:12px">ЭНЕРГИЯ ОТРЯДА</div><div class="turn" id="energy">3 / 3</div></div>
+<div id="unitCard" class="panel"><div class="eyebrow">ВЫБРАННЫЙ ОТРЯД</div><div class="unitTitle" id="unitName">Нет выбора</div><div class="unitType" id="unitType">Коснитесь своего бойца на поле</div><div class="hp"><i id="unitHp" style="width:0%"></i></div></div>
+<div class="actions"><button id="spell">✦ ЛЕДЯНОЙ ИМПУЛЬС · 12 МАНЫ</button><button id="endTurn" class="primary">ЗАВЕРШИТЬ ХОД</button><button id="reset">↻ ПЕРЕЗАПУСТИТЬ МИССИЮ</button></div>
+<div id="toast"></div><div id="log">Северные руины пробуждаются. Впереди ждёт древняя сила.</div>
+<div id="start"><div class="startbox"><div class="eyebrow">СТРАТЕГИЧЕСКАЯ ИГРА · 3D</div><h1>КРИСТАЛЬНАЯ<br>ИМПЕРИЯ</h1><p>Древние руины скрывают три осколка Сердца. Соберите их, укрепите отряды и победите Стража Разлома. Каждый ход имеет значение.</p><button id="begin" class="primary">НАЧАТЬ КАМПАНИЮ</button></div></div>
+<div id="end"><div class="endbox"><div class="eyebrow">ГЛАВА I · ЗАВЕРШЕНА</div><h2 id="endTitle">ПОБЕДА</h2><p id="endText">Руины снова принадлежат империи.</p><button id="again" class="primary">ИГРАТЬ СНОВА</button></div></div>
+<script type="module" src="./src/game.js"></script>
+</body></html>

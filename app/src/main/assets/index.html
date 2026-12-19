@@ -785,7 +785,10 @@ function renderSkinsGallery(){
 function saveRun(){
  if(state!=='play'&&state!=='upgrade')return;
  try{
-  const snap={v:1,chosenHero,chosenWeapon,player:{x:player.x,y:player.y,hp:player.hp,maxhp:player.maxhp,speed:player.speed,damage:player.damage,fireRate:player.fireRate},
+  // Never persist a broken position: repair it before writing the checkpoint.
+  stabilizePlayerPosition();
+  if(!player||!Number.isFinite(player.x)||!Number.isFinite(player.y))return;
+  const snap={v:2,chosenHero,chosenWeapon,player:{x:player.x,y:player.y,hp:player.hp,maxhp:player.maxhp,speed:player.speed,damage:player.damage,fireRate:player.fireRate},
    runTime,level,xp,xpNeed,gold,kills,floor,roomIndex,roomKills,roomGoal,secretFound,roomDoorOpen,armor,artifact,upgrades,weapon,critChance,pierce,orbitTimer,nextBossTime,landscapePhase,
    dashCooldown,activeHeroId:activeHero.id,activeWeaponId:activeWeapon.id,weaponUpgrades};
   localStorage.setItem('ds_run7',JSON.stringify(snap));
@@ -800,6 +803,8 @@ function resumeRun(){
  chosenHero=snap.chosenHero||'scout';chosenWeapon=snap.chosenWeapon||'pistol';
  activeHero=HEROES.find(h=>h.id===snap.activeHeroId)||HEROES[0];
  activeWeapon=WEAPONS.find(w=>w.id===snap.activeWeaponId)||WEAPONS[0];
+ // A checkpoint must not inherit a stale safe position from an earlier expedition.
+ lastSafePlayerPosition=null;
  player={...snap.player,r:8,inv:1};stabilizePlayerPosition();
  runTime=snap.runTime||0;level=snap.level||1;xp=snap.xp||0;xpNeed=snap.xpNeed||6;gold=snap.gold||0;kills=snap.kills||0;floor=snap.floor||1;nextBossTime=snap.nextBossTime||((Math.floor(runTime/180)+1)*180);landscapePhase=Math.min(4,Math.floor(runTime/180));finalBoss=false;
  roomIndex=snap.roomIndex||1;roomKills=snap.roomKills||0;roomGoal=snap.roomGoal||6;secretFound=!!snap.secretFound;roomDoorOpen=!!snap.roomDoorOpen;
@@ -819,7 +824,7 @@ function reset(){
  activeHero=HEROES.find(h=>h.id===chosenHero)||HEROES[0];
  {const base=WEAPONS.find(w=>w.id===chosenWeapon)||WEAPONS[0],wl=Math.min(5,(meta.weaponLevels||{})[base.id]||0);activeWeapon={...base,damage:base.damage*(1+wl*.08),rate:Math.max(.12,base.rate*Math.pow(.985,wl))};}
  meta.runs++;saveMeta();clearRunSave();checkpointTimer=0;
- const heroRank=(meta.heroSkills||{})[activeHero.id]||0,heroHp=activeHero.hp+(activeHero.id==='tank'?heroRank*.5:0);player={x:W/2,y:H/2,r:8,hp:heroHp,maxhp:heroHp,speed:activeHero.speed,inv:0,damage:activeWeapon.damage*(activeHero.id==='tech'?1.12+heroRank*.04:1),fireRate:activeWeapon.rate};critChance=activeHero.id==='scout'?.23+heroRank*.05:.08;heroHealTimer=0;
+ const heroRank=(meta.heroSkills||{})[activeHero.id]||0,heroHp=activeHero.hp+(activeHero.id==='tank'?heroRank*.5:0);player={x:W/2,y:H/2,r:8,hp:heroHp,maxhp:heroHp,speed:activeHero.speed,inv:0,damage:activeWeapon.damage*(activeHero.id==='tech'?1.12+heroRank*.04:1),fireRate:activeWeapon.rate};lastSafePlayerPosition={x:player.x,y:player.y};critChance=activeHero.id==='scout'?.23+heroRank*.05:.08;heroHealTimer=0;
  hordeEventTimer=75;hordeEventLeft=0;ultBuffTimer=0;ultRateMult=1;ultDamageMult=1;ultSpeedMult=1;ultPulseTimer=0;ultPulseKind='';
  enemies=[];bullets=[];ebullets=[];coins=[];particles=[];bloodStains=[];deathFx=[];damageNumbers=[];ambientDecor=[];loot=[];weaponBeams=[];laserTargetId=null;laserTargetX=0;laserTargetY=0;runTime=0;spawn=0;shoot=0;enemyId=0;level=1;xp=0;xpNeed=6;gold=0;kills=0;floor=1;shake=0;boss=null;nextBossTime=180;landscapePhase=0;finalBoss=false;bossWarning=0;dashCooldown=0;dashTime=0;dashRequested=false;ultCooldown=0;ultRequested=false;dashDir={x:1,y:0};roomIndex=1;roomKills=0;roomGoal=6;secretFound=false;armor=0;artifact=null;artifactLevel=1;artifactPulse=0;guardianCooldown=0;attackAnim=0;weaponSynergyHits=0;petAttackTimer=0;petCardLevel=0;artifactCardLevel=0;makeRoomProps();
  upgrades={damage:0,rate:0,speed:0,maxhp:0,magnet:0,crit:0,pierce:0,orbit:0,heal:0};weaponUpgrades={power:0,tempo:0,trait:0,evolved:false};critChance=.08;pierce=0;if(artifact==='guardian')armor=Math.min(3,Math.ceil(artifactLevel/2));if(artifact==='storm')critChance=Math.min(.65,.08+.08*artifactLevel);if(artifact==='void')pierce=Math.min(6,artifactLevel+1);orbitTimer=0;orbitAngle=0;killStreak=0;streakTimer=0;novaLevel=0;meteorLevel=0;flameAuraLevel=0;venomLevel=0;shieldCardLevel=0;executionLevel=0;lifeStealLevel=0;novaCooldown=3;meteorCooldown=2;auraCooldown=.5;venomCooldown=1.5;weapon=activeWeapon.name;
@@ -1014,9 +1019,11 @@ function stabilizePlayerPosition(){
  if(Number.isFinite(x)&&Number.isFinite(y)&&x>=minX&&x<=maxX&&y>=minY&&y<=maxY){
   lastSafePlayerPosition={x,y};return;
  }
- const safe=lastSafePlayerPosition&&Number.isFinite(lastSafePlayerPosition.x)&&Number.isFinite(lastSafePlayerPosition.y)
-  ?lastSafePlayerPosition:{x:W/2,y:H/2};
+ const previous=lastSafePlayerPosition;
+ const previousIsValid=previous&&Number.isFinite(previous.x)&&Number.isFinite(previous.y)&&previous.x>=minX&&previous.x<=maxX&&previous.y>=minY&&previous.y<=maxY;
+ const safe=previousIsValid?previous:{x:W/2,y:H/2};
  player.x=clamp(safe.x,minX,maxX);player.y=clamp(safe.y,minY,maxY);
+ lastSafePlayerPosition={x:player.x,y:player.y};
  if(typeof joy!=='undefined')joy={x:0,y:0};
  if(typeof joyActive!=='undefined')joyActive=false;
  if(typeof dashTime!=='undefined')dashTime=0;

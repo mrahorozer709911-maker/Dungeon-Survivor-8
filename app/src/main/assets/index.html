@@ -799,7 +799,10 @@ function saveRun(){
 }
 function resumeRun(){
  let snap;try{snap=JSON.parse(localStorage.getItem('ds_run7')||'null')}catch(e){}
- if(!snap||!snap.player){toast('Нет сохранённой экспедиции');return}
+ if(!snap||!snap.player||typeof snap.player!=='object'){toast('Нет сохранённой экспедиции');return}
+ // Treat local storage as untrusted input: an interrupted write or an older
+ // checkpoint must never poison the simulation with NaN, strings or infinities.
+ const safeNum=(value,fallback,min=-1e9,max=1e9)=>{const n=Number(value);return Number.isFinite(n)?clamp(n,min,max):fallback};
  initAudio();setAudio(audioOn);
  bloodStains=[];deathFx=[];damageNumbers=[];ambientDecor=[];
  chosenHero=snap.chosenHero||'scout';chosenWeapon=snap.chosenWeapon||'pistol';
@@ -807,13 +810,13 @@ function resumeRun(){
  activeWeapon=WEAPONS.find(w=>w.id===snap.activeWeaponId)||WEAPONS[0];
  // A checkpoint must not inherit a stale safe position from an earlier expedition.
  lastSafePlayerPosition=null;
- player={...snap.player,x:Number(snap.player.x),y:Number(snap.player.y),hp:Number.isFinite(Number(snap.player.hp))?Number(snap.player.hp):1,maxhp:Math.max(1,Number(snap.player.maxhp)||1),speed:Math.max(0,Number(snap.player.speed)||0),damage:Math.max(.01,Number(snap.player.damage)||.01),fireRate:Math.max(.05,Number(snap.player.fireRate)||.5),r:8,inv:1};stabilizePlayerPosition();
- runTime=snap.runTime||0;level=snap.level||1;xp=snap.xp||0;xpNeed=snap.xpNeed||6;gold=snap.gold||0;kills=snap.kills||0;floor=snap.floor||1;nextBossTime=snap.nextBossTime||((Math.floor(runTime/180)+1)*180);landscapePhase=Math.min(4,Math.floor(runTime/180));finalBoss=false;
- roomIndex=snap.roomIndex||1;roomKills=snap.roomKills||0;roomGoal=snap.roomGoal||6;secretFound=!!snap.secretFound;roomDoorOpen=!!snap.roomDoorOpen;
+ player={x:safeNum(snap.player.x,W/2,12,W-12),y:safeNum(snap.player.y,H/2,35,H-15),hp:safeNum(snap.player.hp,1,0,1e6),maxhp:safeNum(snap.player.maxhp,1,1,1e6),speed:safeNum(snap.player.speed,100,0,1000),damage:safeNum(snap.player.damage,1,.01,1e5),fireRate:safeNum(snap.player.fireRate,.5,.05,10),r:8,inv:1};player.hp=Math.min(player.hp,player.maxhp);stabilizePlayerPosition();
+ runTime=safeNum(snap.runTime,0,0,900);level=Math.floor(safeNum(snap.level,1,1,1e6));xp=safeNum(snap.xp,0,0,1e9);xpNeed=safeNum(snap.xpNeed,6,1,1e9);gold=Math.floor(safeNum(snap.gold,0,0,1e9));kills=Math.floor(safeNum(snap.kills,0,0,1e9));floor=Math.floor(safeNum(snap.floor,1,1,1e6));nextBossTime=safeNum(snap.nextBossTime,((Math.floor(runTime/180)+1)*180),runTime,1e6);landscapePhase=Math.min(4,Math.floor(runTime/180));finalBoss=false;
+ roomIndex=Math.floor(safeNum(snap.roomIndex,1,1,1e6));roomKills=Math.floor(safeNum(snap.roomKills,0,0,1e9));roomGoal=Math.floor(safeNum(snap.roomGoal,6,1,1e6));secretFound=!!snap.secretFound;roomDoorOpen=!!snap.roomDoorOpen;
  armor=Math.max(0,Number(snap.armor)||0);artifact=snap.artifact||null;artifactLevel=Math.max(1,Number(snap.artifactLevel)||1);critChance=Number.isFinite(Number(snap.critChance))?clamp(Number(snap.critChance),0,.95):.08;pierce=Math.max(0,Number(snap.pierce)||0);orbitTimer=Math.max(0,Number(snap.orbitTimer)||0);upgrades=snap.upgrades&&typeof snap.upgrades==='object'?snap.upgrades:{damage:0,rate:0,speed:0,maxhp:0,magnet:0};weaponUpgrades=snap.weaponUpgrades&&typeof snap.weaponUpgrades==='object'?snap.weaponUpgrades:{power:0,tempo:0,trait:0,evolved:false};weapon=snap.weapon||activeWeapon.name;
  novaLevel=Math.max(0,Number(snap.novaLevel)||0);meteorLevel=Math.max(0,Number(snap.meteorLevel)||0);flameAuraLevel=Math.max(0,Number(snap.flameAuraLevel)||0);venomLevel=Math.max(0,Number(snap.venomLevel)||0);shieldCardLevel=Math.max(0,Number(snap.shieldCardLevel)||0);executionLevel=Math.max(0,Number(snap.executionLevel)||0);lifeStealLevel=Math.max(0,Number(snap.lifeStealLevel)||0);rareChainLevel=Math.max(0,Number(snap.rareChainLevel)||0);rareBlastLevel=Math.max(0,Number(snap.rareBlastLevel)||0);petCardLevel=Math.max(0,Number(snap.petCardLevel)||0);artifactCardLevel=Math.max(0,Number(snap.artifactCardLevel)||0);
  hordeEventTimer=Math.max(15,Number(snap.hordeEventTimer)||75);hordeEventLeft=Math.max(0,Number(snap.hordeEventLeft)||0);ultBuffTimer=Math.max(0,Number(snap.ultBuffTimer)||0);ultRateMult=Math.max(1,Number(snap.ultRateMult)||1);ultDamageMult=Math.max(1,Number(snap.ultDamageMult)||1);ultSpeedMult=Math.max(1,Number(snap.ultSpeedMult)||1);ultCooldown=Math.max(0,Number(snap.ultCooldown)||0);killStreak=Math.max(0,Number(snap.killStreak)||0);streakTimer=Math.max(0,Number(snap.streakTimer)||0);petAttackTimer=Math.max(0,Number(snap.petAttackTimer)||0);
- enemies=[];bullets=[];ebullets=[];coins=[];particles=[];loot=[];boss=null;spawn=.7;shoot=0;dashCooldown=snap.dashCooldown||0;dashTime=0;dashRequested=false;checkpointTimer=0;
+ enemies=[];bullets=[];ebullets=[];coins=[];particles=[];loot=[];boss=null;spawn=.7;shoot=0;dashCooldown=safeNum(snap.dashCooldown,0,0,120);dashTime=0;dashRequested=false;checkpointTimer=0;
  makeRoomProps();updateHud();
  $('menu').style.display='none';$('armory').style.display='none';$('pause').style.display='none';$('shop').style.display='none';$('quests').style.display='none';$('upgrade').style.display='none';$('end').style.display='none';$('hud').style.display='block';$('stick').style.display='block';
  state='play';toast('ЭКСПЕДИЦИЯ ВОССТАНОВЛЕНА');

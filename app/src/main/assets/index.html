@@ -800,7 +800,7 @@ function resumeRun(){
  chosenHero=snap.chosenHero||'scout';chosenWeapon=snap.chosenWeapon||'pistol';
  activeHero=HEROES.find(h=>h.id===snap.activeHeroId)||HEROES[0];
  activeWeapon=WEAPONS.find(w=>w.id===snap.activeWeaponId)||WEAPONS[0];
- player={...snap.player,r:8,inv:1};
+ player={...snap.player,r:8,inv:1};stabilizePlayerPosition();
  runTime=snap.runTime||0;level=snap.level||1;xp=snap.xp||0;xpNeed=snap.xpNeed||6;gold=snap.gold||0;kills=snap.kills||0;floor=snap.floor||1;nextBossTime=snap.nextBossTime||((Math.floor(runTime/180)+1)*180);landscapePhase=Math.min(4,Math.floor(runTime/180));finalBoss=false;
  roomIndex=snap.roomIndex||1;roomKills=snap.roomKills||0;roomGoal=snap.roomGoal||6;secretFound=!!snap.secretFound;roomDoorOpen=!!snap.roomDoorOpen;
  armor=0;artifact=null;artifactLevel=1;critChance=snap.critChance||.08;pierce=snap.pierce||0;orbitTimer=snap.orbitTimer||0;upgrades=snap.upgrades||{damage:1,rate:1,speed:1,maxhp:3,magnet:1};weaponUpgrades=snap.weaponUpgrades||{power:0,tempo:0,trait:0,evolved:false};weapon=snap.weapon||activeWeapon.name;
@@ -1004,8 +1004,31 @@ function endGame(){
  clearRunSave();sfx('death');state='end';$('hud').style.display='none';$('end').style.display='flex';$('endStats').innerHTML=`Время выживания: ${Math.floor(runTime/60)}:${String(Math.floor(runTime%60)).padStart(2,'0')}<br>Убийств: ${kills}<br>Монет собрано: ${gold}<br>Уровень героя: ${level}<br><br><span style="color:#ffcf54">Попробуй продержаться все 15 минут.</span>`;
  meta.coins+=gold;meta.best=Math.max(meta.best,kills);saveMeta();
 }
+// Keep the hero on the playable field if a saved run or a transient mobile input
+// ever produces invalid coordinates. The last valid point is preferred to a reset.
+let lastSafePlayerPosition=null;
+function stabilizePlayerPosition(){
+ if(!player||!Number.isFinite(W)||!Number.isFinite(H)||W<32||H<32)return;
+ const minX=12,maxX=Math.max(12,W-12),minY=35,maxY=Math.max(35,H-15);
+ const x=Number(player.x),y=Number(player.y);
+ if(Number.isFinite(x)&&Number.isFinite(y)&&x>=minX&&x<=maxX&&y>=minY&&y<=maxY){
+  lastSafePlayerPosition={x,y};return;
+ }
+ const safe=lastSafePlayerPosition&&Number.isFinite(lastSafePlayerPosition.x)&&Number.isFinite(lastSafePlayerPosition.y)
+  ?lastSafePlayerPosition:{x:W/2,y:H/2};
+ player.x=clamp(safe.x,minX,maxX);player.y=clamp(safe.y,minY,maxY);
+ if(typeof joy!=='undefined')joy={x:0,y:0};
+ if(typeof joyActive!=='undefined')joyActive=false;
+ if(typeof dashTime!=='undefined')dashTime=0;
+ if(typeof dashRequested!=='undefined')dashRequested=false;
+ if(typeof knob!=='undefined'&&knob&&typeof stick!=='undefined'&&stick){
+  knob.style.left=(stick.clientWidth/2-knob.offsetWidth/2)+'px';
+  knob.style.top=(stick.clientHeight/2-knob.offsetHeight/2)+'px';
+ }
+}
 function update(dt){
- if(state!=='play')return;guardianCooldown=Math.max(0,guardianCooldown-dt);if(ultBuffTimer>0){ultBuffTimer=Math.max(0,ultBuffTimer-dt);ultPulseTimer-=dt;if(ultBuffTimer<=0){ultRateMult=1;ultDamageMult=1;ultSpeedMult=1;ultPulseKind='';particle(player.x,player.y,'#d8f5ff',18);}}if(activeHero?.id==='medic'&&player.hp<player.maxhp){heroHealTimer+=dt;if(heroHealTimer>=Math.max(2.8,5-((meta.heroSkills||{}).medic||0)*.55)){heroHealTimer=0;player.hp=Math.min(player.maxhp,player.hp+.12+((meta.heroSkills||{}).medic||0)*.04);}}artifactPulse+=dt;if(artifact==='frost'&&artifactPulse>=Math.max(3.5,7.5-artifactLevel*.7)){artifactPulse=0;const rad=65+artifactLevel*12;particle(player.x,player.y,'#80eaff',18+artifactLevel*3);for(const near of enemies){if(!near.adminDummy&&near.hp>0&&Math.hypot(near.x-player.x,near.y-player.y)<rad){near.speed=Math.max(7,near.speed*(.55-artifactLevel*.025));near.stun=Math.max(near.stun||0,.18+.06*artifactLevel);near.hp-=player.damage*(.25+.12*artifactLevel);if(near.hp<=0)killEnemy(near);}}}if(!adminArena&&!boss)runTime+=dt;if(!adminArena&&!boss){checkpointTimer+=dt;bossWarning=Math.max(0,bossWarning-dt);if(runTime>=900&&finalBoss&&!boss){victory();return}if(checkpointTimer>=5){checkpointTimer=0;saveRun()}}streakTimer=Math.max(0,streakTimer-dt);if(streakTimer<=0)killStreak=0;player.inv=Math.max(0,player.inv-dt);dashCooldown=Math.max(0,dashCooldown-dt);dashTime=Math.max(0,dashTime-dt);ultCooldown=Math.max(0,ultCooldown-dt);if(!boss)spawn-=dt;shoot-=dt;petAttackTimer=Math.max(0,petAttackTimer-dt);
+ if(state!=='play')return;
+ stabilizePlayerPosition();guardianCooldown=Math.max(0,guardianCooldown-dt);if(ultBuffTimer>0){ultBuffTimer=Math.max(0,ultBuffTimer-dt);ultPulseTimer-=dt;if(ultBuffTimer<=0){ultRateMult=1;ultDamageMult=1;ultSpeedMult=1;ultPulseKind='';particle(player.x,player.y,'#d8f5ff',18);}}if(activeHero?.id==='medic'&&player.hp<player.maxhp){heroHealTimer+=dt;if(heroHealTimer>=Math.max(2.8,5-((meta.heroSkills||{}).medic||0)*.55)){heroHealTimer=0;player.hp=Math.min(player.maxhp,player.hp+.12+((meta.heroSkills||{}).medic||0)*.04);}}artifactPulse+=dt;if(artifact==='frost'&&artifactPulse>=Math.max(3.5,7.5-artifactLevel*.7)){artifactPulse=0;const rad=65+artifactLevel*12;particle(player.x,player.y,'#80eaff',18+artifactLevel*3);for(const near of enemies){if(!near.adminDummy&&near.hp>0&&Math.hypot(near.x-player.x,near.y-player.y)<rad){near.speed=Math.max(7,near.speed*(.55-artifactLevel*.025));near.stun=Math.max(near.stun||0,.18+.06*artifactLevel);near.hp-=player.damage*(.25+.12*artifactLevel);if(near.hp<=0)killEnemy(near);}}}if(!adminArena&&!boss)runTime+=dt;if(!adminArena&&!boss){checkpointTimer+=dt;bossWarning=Math.max(0,bossWarning-dt);if(runTime>=900&&finalBoss&&!boss){victory();return}if(checkpointTimer>=5){checkpointTimer=0;saveRun()}}streakTimer=Math.max(0,streakTimer-dt);if(streakTimer<=0)killStreak=0;player.inv=Math.max(0,player.inv-dt);dashCooldown=Math.max(0,dashCooldown-dt);dashTime=Math.max(0,dashTime-dt);ultCooldown=Math.max(0,ultCooldown-dt);if(!boss)spawn-=dt;shoot-=dt;petAttackTimer=Math.max(0,petAttackTimer-dt);
  if(!adminArena&&!boss){if(hordeEventLeft>0){hordeEventLeft=Math.max(0,hordeEventLeft-dt);if(hordeEventLeft===0)alertToast('ОРДА БЕЗДНЫ ОТСТУПИЛА');}else if(runTime>=hordeEventTimer){hordeEventLeft=12;hordeEventTimer+=75;alertToast('⚠ ОРДА БЕЗДНЫ · ВРАГОВ БОЛЬШЕ, НАГРАДЫ ВЫШЕ');sfx('boss');}}
  if(dashRequested&&dashCooldown<=0){let mx=joy.x,my=joy.y;if(keys.ArrowLeft||keys.a)mx-=1;if(keys.ArrowRight||keys.d)mx+=1;if(keys.ArrowUp||keys.w)my-=1;if(keys.ArrowDown||keys.s)my+=1;let mm=Math.hypot(mx,my);if(mm>.1)dashDir={x:mx/mm,y:my/mm};dashTime=.18;dashCooldown=2.6;player.inv=Math.max(player.inv,.38);deathFx.push({x:player.x,y:player.y,r:30,life:.42,maxLife:.42,color:'#8cecff',kind:'heroPulse'});particle(player.x,player.y,'#8cecff',12);particle(player.x-dashDir.x*8,player.y-dashDir.y*8,'#c9f7ff',6);sfx('dash');}dashRequested=false;
   if(ultRequested&&ultCooldown<=0){
@@ -1153,6 +1176,12 @@ function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y
  }
 
 function draw(dt=0){
+ stabilizePlayerPosition();
+ // Re-establish a clean 2D drawing baseline every frame; mobile effects must
+ // never leave the hero transparent or under a stale composite/shadow mode.
+ ctx.setTransform(1,0,0,1,0,0);
+ ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
+ ctx.shadowBlur=0;ctx.filter='none';
  ctx.save();if(shake>0){ctx.translate(rand(-shake,shake),rand(-shake,shake));shake=Math.max(0,shake-.5)}
  const cameraX=clamp(player.x-VIEW_W/2,0,W-VIEW_W),cameraY=clamp(player.y-VIEW_H/2,0,H-VIEW_H);
  ctx.translate(-cameraX,-cameraY);
